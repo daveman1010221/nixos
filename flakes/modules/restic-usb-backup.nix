@@ -71,6 +71,14 @@ in
       type = types.str;
       default = "weekly";
     };
+
+    extraBackupArgs = mkOption {
+      type = types.listOf types.str;
+      # As the B2 backup does: every directory tagged as a cache (CACHEDIR.TAG, each Cargo target/) is left out, and
+      # the walk stays on the home directory's own filesystem.
+      default = [ "--exclude-caches" "--one-file-system" ];
+      description = "Extra arguments to `restic backup`.";
+    };
   };
 
   config = mkIf cfg.enable (
@@ -104,8 +112,12 @@ in
         path = [ pkgs.restic ];
         script = ''
           set -e
+          # A drive just formatted holds no repository yet: make it, rather than fail as if it were broken.
+          if [ ! -f ${repoPath}/config ]; then
+            restic -r ${repoPath} ${authFlagsStr} init
+          fi
           restic -r ${repoPath} ${authFlagsStr} backup /home/${cfg.user} \
-            ${excludeFlagsStr}
+            ${excludeFlagsStr} ${lib.concatStringsSep " " cfg.extraBackupArgs}
           restic -r ${repoPath} ${authFlagsStr} forget \
             --keep-weekly ${toString cfg.keepWeekly} --keep-monthly ${toString cfg.keepMonthly} --prune
         '';
