@@ -466,6 +466,9 @@
 
               tmux = {
                 enable = true;
+                # What programs in a pane are told they run in: tmux's own type, which says what tmux really does
+                # (italics included), never the outer terminal's.
+                terminal = "tmux-256color";
                 shortcut = "a";
                 aggressiveResize = true;  # Disable for iTerm
                 baseIndex = 1;
@@ -483,10 +486,10 @@
 
                 extraConfig = ''
                   set -g mouse on
-                  set -g default-terminal "screen-256color"
                   set -g focus-events on
 
-                  set -ga terminal-overrides ",*256col*:Tc"
+                  # True colour through to the outer terminal, whatever its type.
+                  set -as terminal-features ",*:RGB"
 
                   set-environment -g COLORTERM "truecolor"
 
@@ -743,6 +746,9 @@
               nerd-fonts.fira-code
               nerd-fonts.fira-mono
             ];
+
+            # The monospace font terminals use unless told otherwise.
+            fonts.fontconfig.defaultFonts.monospace = [ "FiraCode Nerd Font Mono" ];
 
             # Prevent all containers from restarting on boot
             systemd.services.docker = {

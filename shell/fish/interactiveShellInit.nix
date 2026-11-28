@@ -89,8 +89,11 @@ if status is-interactive; and not set -q __fish_nixos_interactive_config_sourced
 
     set -gx EDITOR ${editor}/bin/nvim
     set -gx SHELL ${fishShell}/bin/fish
-    set -xg TERM xterm-kitty
-    #set -xg TERM xterm-256color
+    # Inside tmux, TERM is tmux's to set (tmux-256color): a program told it talks to kitty there sends kitty's codes
+    # through tmux, which draws them wrong.
+    if not set -q TMUX
+        set -xg TERM xterm-kitty
+    end
 
     set -gx BAT_THEME gruvbox-dark
     set -gx BROWSER ${browser}
