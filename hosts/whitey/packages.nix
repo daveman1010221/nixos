@@ -123,6 +123,7 @@ in {
         glib
         glmark2
         gobject-introspection
+        google-chrome
         graphviz
         grc
         grex
