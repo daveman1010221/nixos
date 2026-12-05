@@ -2009,11 +2009,12 @@ do_or_echo pvcreate -ff -y /dev/md0 || { echo -e "\033[1;31m[ERROR]\033[0m Faile
 do_or_echo vgcreate -s 16M nix /dev/md0 || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create Volume Group!"; exit 1; }
 
 # 3️⃣  Create Logical Volumes
+#    root and home as grow.sh left them (2026-11-21): root 600G for the Nix store, home 1000G (u7c's volumes live there).
 do_or_echo lvcreate -L 96G  -n swap nix -C y || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create swap LV!"; exit 1; }
 do_or_echo lvcreate -L 80G  -n tmp  nix -C y || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create tmp LV!"; exit 1; }
 do_or_echo lvcreate -L 80G  -n var  nix -C y || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create var LV!"; exit 1; }
-do_or_echo lvcreate -L 200G -n root nix -C y || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create root LV!"; exit 1; }
-do_or_echo lvcreate -L 500G -n home nix -C y || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create home LV!"; exit 1; }
+do_or_echo lvcreate -L 600G -n root nix -C y || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create root LV!"; exit 1; }
+do_or_echo lvcreate -L 1000G -n home nix -C y || { echo -e "\033[1;31m[ERROR]\033[0m Failed to create home LV!"; exit 1; }
 
 # 4️⃣  Verify LVM setup
 echo -e "\033[1;34m[INFO]\033[0m Verifying LVM setup..."
@@ -2021,11 +2022,13 @@ do_or_echo vgdisplay nix
 do_or_echo lvdisplay nix
 
 # 5️⃣  Format Logical Volumes with F2FS
+#    With fs-verity, which f2fs can only be made with (~/Desktop/fs-verity-migration moved the existing volumes, 2026-12):
+#    the kernel checks each page of a file that has verity on as it is read.
 echo -e "\033[1;34m[INFO]\033[0m Formatting Logical Volumes with F2FS..."
-do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr -z 512 /dev/nix/tmp  || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format tmp LV!"; exit 1; }
-do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr -z 512 /dev/nix/var  || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format var LV!"; exit 1; }
-do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr -z 512 /dev/nix/root || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format root LV!"; exit 1; }
-do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr -z 512 /dev/nix/home || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format home LV!"; exit 1; }
+do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr,verity -z 512 /dev/nix/tmp  || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format tmp LV!"; exit 1; }
+do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr,verity -z 512 /dev/nix/var  || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format var LV!"; exit 1; }
+do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr,verity -z 512 /dev/nix/root || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format root LV!"; exit 1; }
+do_or_echo mkfs.f2fs -f -O extra_attr,inode_checksum,sb_checksum,flexible_inline_xattr,verity -z 512 /dev/nix/home || { echo -e "\033[1;31m[ERROR]\033[0m Failed to format home LV!"; exit 1; }
 
 # 6️⃣  Configure Swap
 echo -e "\033[1;34m[INFO]\033[0m Configuring Swap..."
