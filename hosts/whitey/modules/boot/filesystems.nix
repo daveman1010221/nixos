@@ -1,5 +1,9 @@
-{ secrets, lib, ... }:
+{ secrets, lib, pkgs, ... }:
 {
+  # The initrd's rescue shell moves a volume onto a new filesystem with rsync (~/Desktop/fs-verity-migration, run as
+  # ~/grow.sh was): the f2fs tools, util-linux, coreutils and lvm2 are there already; rsync is not.
+  boot.initrd.systemd.initrdBin = [ pkgs.rsync ];
+
   fileSystems = lib.mkIf (secrets.PLACEHOLDER_ROOT != "") {
     "/" =
       {

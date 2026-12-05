@@ -112,6 +112,8 @@ in {
         fishPlugins.foreign-env.src
         fishPlugins.grc.src
         fortune
+        # fs-verity: enable, measure and sign a file's verity (~/Desktop/fs-verity-migration).
+        fsverity-utils
         furmark
         fwupd-efi
         fzf
