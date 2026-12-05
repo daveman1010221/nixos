@@ -306,6 +306,29 @@
             bass = pkgs.fishPlugins.bass;
             starshipBin = "${pkgs.starship}/bin/starship";
             atuinBin = "${pkgs.atuin}/bin/atuin";
+
+            # Shell code that is the same at every start, made once here rather than by every new fish: measured
+            # 2026-12-05, atuin's, starship's and grc's set-up were most of an interactive fish's start-up.
+            atuinInit = pkgs.runCommand "atuin-init.fish" { } ''
+              HOME=$TMPDIR ${atuinBin} init fish \
+                | sed 's/bind -M insert -k up/bind -M insert up/' > $out
+            '';
+            starshipInit = pkgs.runCommand "starship-init.fish" { } ''
+              HOME=$TMPDIR PATH=${pkgs.starship}/bin ${starshipBin} init fish --print-full-init > $out
+            '';
+            # grc's wrappers, as its plugin makes them at every start, for the commands this system has: the plugin's
+            # list, kept to those in the system's path (it asks `type -q` of each at start instead).
+            grcWrappers = pkgs.runCommand "grc-wrappers.fish" { } ''
+              touch $out
+              if [ -x ${config.system.path}/bin/grc ]; then
+                while read -r executable; do
+                  if [ -n "$executable" ] && [ -e "${config.system.path}/bin/$executable" ]; then
+                    printf 'function %s --wraps=%s\n    grc.wrap %s $argv\nend\n' \
+                      "$executable" "$executable" "$executable" >> $out
+                  fi
+                done < ${fisheyGrc}/share/fish/vendor_conf.d/executables
+              fi
+            '';
             editor = myNeovimOverlay;
             fishShell = pkgs.fish;
             browser = "${pkgs.librewolf}/bin/librewolf";
@@ -364,9 +387,10 @@
                     import ./shell/fish/interactiveShellInit.nix {
                       inherit
                         fisheyGrc
+                        grcWrappers
                         bass
-                        starshipBin
-                        atuinBin
+                        atuinInit
+                        starshipInit
                         editor
                         fishShell
                         browser;
@@ -473,6 +497,7 @@
                 aggressiveResize = true;  # Disable for iTerm
                 baseIndex = 1;
                 newSession = true;
+                historyLimit = 20000;
 
                 # Stop tmux+escape craziness.
                 escapeTime = 0;
@@ -490,6 +515,15 @@
 
                   # True colour through to the outer terminal, whatever its type.
                   set -as terminal-features ",*:RGB"
+
+                  # What kitty can do, declared so tmux uses it rather than guessing: synchronized output (each redraw
+                  # drawn whole, no tearing under heavy output), hyperlinks, extended keys, curly underlines.
+                  set -as terminal-features ",xterm-kitty:sync:hyperlinks:extkeys:usstyle:strikethrough:overline"
+                  # Keys such as Shift+Enter and Ctrl+Enter reach programs as themselves.
+                  set -s extended-keys on
+                  # kitty's images from programs in a pane (kitten icat, Neovim image plugins). Safe now that kitty's
+                  # remote control is off: passthrough would otherwise let any pane's output drive kitty.
+                  set -g allow-passthrough on
 
                   set-environment -g COLORTERM "truecolor"
 

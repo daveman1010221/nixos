@@ -1,8 +1,9 @@
 {
   fisheyGrc,
+  grcWrappers,
   bass,
-  starshipBin,
-  atuinBin,
+  atuinInit,
+  starshipInit,
   editor,
   fishShell,
   browser,
@@ -21,19 +22,16 @@ if status is-interactive; and not set -q __fish_nixos_interactive_config_sourced
     # directly to get them to load. Further, this needs to happen as soon as
     # possible in the interactive shell initialization because these will override
     # GRC
-    source ${fisheyGrc}/share/fish/vendor_conf.d/grc.fish
+    # grc's wrappers, made at build time for the commands the system has (flake.nix, grcWrappers).
+    source ${grcWrappers}
     source ${fisheyGrc}/share/fish/vendor_functions.d/grc.wrap.fish
 
     # Bass
     source ${bass}/share/fish/vendor_functions.d/bass.fish
 
-    # Atuin (patched for fish 4.1 to silence shell warnings)
-    ${atuinBin} init fish \
-      | sed 's/bind -M insert -k up/bind -M insert up/' \
-      | source
-
-    # Starship
-    source (${starshipBin} init fish --print-full-init | psub)
+    # Atuin (patched for fish 4.1 to silence shell warnings) and Starship: their set-up, made at build time.
+    source ${atuinInit}
+    source ${starshipInit}
 
     # Gruvbox Color Palette
     set -l foreground ebdbb2
@@ -117,11 +115,20 @@ if status is-interactive; and not set -q __fish_nixos_interactive_config_sourced
         mkdir -p ~/.local/share/fish/generated_completions
     end
 
-    # Ensure generated_completions is always in $fish_complete_path
+    # Ensure generated_completions is always in $fish_complete_path: /etc's, just before the first entry that names
+    # generated_completions (or last, when none does), the rest kept in order.
     begin
-      set -l prev (string join0 $fish_complete_path | string match --regex "^.*?(?=\x00[^\x00]*generated_completions.*)" | string split0 | string match -er ".")
-      set -l post (string join0 $fish_complete_path | string match --regex "[^\x00]*generated_completions.*" | string split0 | string match -er ".")
-      set -gx fish_complete_path $prev "/etc/fish/generated_completions" $post
+      set -l completions
+      set -l placed 0
+      for path in $fish_complete_path
+        if test $placed = 0; and string match -q '*generated_completions*' -- $path
+          set -a completions /etc/fish/generated_completions
+          set placed 1
+        end
+        set -a completions $path
+      end
+      test $placed = 0; and set -a completions /etc/fish/generated_completions
+      set -gx fish_complete_path $completions
     end
 end
 ''

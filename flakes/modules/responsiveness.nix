@@ -18,6 +18,28 @@
   services.power-profiles-daemon.enable = true;
 
   ### ────────────────────────────────
+  ### Desktop over builds, by cgroup weight
+  ### ────────────────────────────────
+  #
+  # The kernel divides CPU between cgroups by weight first, and only then by nice
+  # within each. Builds run in the user's user.slice (tmux shells, the rootless
+  # cluster's containers), desktop apps in app.slice and PipeWire in
+  # session.slice, all at weight 100, so a compiler at nice 12 still took half the
+  # machine from the whole desktop. Weight 1000 gives the desktop and audio ten
+  # times the builds' share when the CPU is contested, and costs nothing when it
+  # is not. Drop-ins, so systemd's own slice units stay as they are.
+  systemd.user.slices = {
+    app = {
+      overrideStrategy = "asDropin";
+      sliceConfig.CPUWeight = 1000;
+    };
+    session = {
+      overrideStrategy = "asDropin";
+      sliceConfig.CPUWeight = 1000;
+    };
+  };
+
+  ### ────────────────────────────────
   ### system76-scheduler foreground bias
   ### ────────────────────────────────
   #
@@ -66,8 +88,11 @@
         useExecsnoop = false; # execsnoop requires kheaders — bad under hardened kernel
         refreshInterval = 10; # poll every 10s, matching old check_freq
 
+        # Off, as the NOTE above says: without a foreground signal from Cosmic it
+        # treated everything as background, and its nice 6 landed on Chromium's
+        # audio process (Amazon Music under Bottles skipped, 2026-11-30).
         foregroundBoost = {
-          enable = true;
+          enable = false;
           foreground = {
             nice = -6;
             ioClass = "best-effort";
